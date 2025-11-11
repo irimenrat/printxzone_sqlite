@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role { USER DESIGNER ADMIN }
+enum KycStatus { PENDING APPROVED REJECTED }
+enum OrderStatus { PENDING PAID FAILED REFUNDED }
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  designer     DesignerProfile?
+  orders       Order[]
+  payouts      Payout[]
+}
+
+model DesignerProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  displayName String
+  bio         String?
+  kycStatus   KycStatus @default(PENDING)
+  kyc         KycVerification?
+  products    Product[]
+  payouts     Payout[]
+}
+
+model KycVerification {
+  id         String   @id @default(cuid())
+  designerId String   @unique
+  designer   DesignerProfile @relation(fields: [designerId], references: [id])
+  provider   String
+  status     KycStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  reviewedAt DateTime?
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  priceCents  Int
+  currency    String   @default("EUR")
+  rating      Float    @default(0)
+  downloads   Int      @default(0)
+  category    String
+  difficulty  String
+  licenseId   String
+  license     License  @relation(fields: [licenseId], references: [id])
+  authorId    String
+  author      DesignerProfile @relation(fields: [authorId], references: [id])
+  files       ProductFile[]
+  tags        ProductTag[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  published   Boolean  @default(false)
+}
+
+model ProductFile {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  kind          String
+  s3Key         String
+  sizeBytes     Int
+  checksumSha256 String
+  createdAt     DateTime @default(now())
+}
+
+model License {
+  id    String @id @default(cuid())
+  code  String @unique
+  title String
+  terms String
+}
+
+model Tag {
+  id   String @id @default(cuid())
+  name String @unique
+}
+
+model ProductTag {
+  productId String
+  tagId     String
+  product   Product @relation(fields: [productId], references: [id])
+  tag       Tag     @relation(fields: [tagId], references: [id])
+  @@id([productId, tagId])
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  totalCents Int
+  currency   String   @default("EUR")
+  gateway    String
+  status     OrderStatus @default(PENDING)
+  items      OrderItem[]
+  createdAt  DateTime @default(now())
+}
+
+model OrderItem {
+  id         String  @id @default(cuid())
+  orderId    String
+  order      Order   @relation(fields: [orderId], references: [id])
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  priceCents Int
+}
+
+model Payout {
+  id          String   @id @default(cuid())
+  designerId  String
+  designer    DesignerProfile @relation(fields: [designerId], references: [id])
+  amountCents Int
+  currency    String   @default("EUR")
+  method      String
+  periodStart DateTime
+  periodEnd   DateTime
+  status      String
+  createdAt   DateTime @default(now())
+}
